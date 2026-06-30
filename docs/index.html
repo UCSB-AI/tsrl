@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tournament Style RL (TSRL)</title>
+<meta name="description" content="TSRL: stable RL for non-verifiable tasks via rubric-guided win-rate against a fixed anchor ladder. +43.8 over base, +22.8 over the strongest baseline.">
+<meta property="og:title" content="Tournament Style RL: Stabilizing Policy Optimization on Non-Verifiable Problems">
+<meta property="og:description" content="Turn noisy subjective judgments into a stable RL reward with a fixed anchor ladder and win-rate.">
+<meta property="og:image" content="static/figure1.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,600;0,6..72,700;1,6..72,400&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --ink:#1d1820; --muted:#6c6470; --line:#ece6ec;
+  --rose:#c0356b; --plum:#3a1130; --teal:#137a78; --rose-soft:#fdeef4; --teal-soft:#e8f6f5;
+  --bg:#ffffff; --maxw:920px;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:Inter,system-ui,sans-serif;font-size:18px;line-height:1.6;-webkit-font-smoothing:antialiased}
+a{color:var(--rose);text-decoration:none}
+a:hover{text-decoration:underline}
+.wrap{max-width:var(--maxw);margin:0 auto;padding:0 24px}
+
+header{background:linear-gradient(160deg,#3a1130 0%,#22091f 100%);color:#fff;padding:64px 0 52px;text-align:center}
+header .venue{font:600 14px/1 Inter;letter-spacing:.14em;text-transform:uppercase;color:#e7a9c6}
+h1{font-family:Newsreader,serif;font-weight:700;font-size:clamp(28px,4.6vw,48px);line-height:1.1;margin:16px auto 8px;max-width:22ch}
+.sub{font-family:Newsreader,serif;font-size:20px;color:#f3d6e4;margin:6px 0 0}
+.authors{font-size:18px;margin:18px 0 4px;color:#f6e6ef}
+.authors sup{color:#e7a9c6;font-size:.7em}
+.affil{color:#d6a6c2;font-size:14.5px;margin-top:8px;line-height:1.7}
+.btns{display:flex;gap:12px;justify-content:center;flex-wrap:wrap;margin-top:28px}
+.btn{display:inline-flex;align-items:center;gap:9px;background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.22);color:#fff;padding:11px 20px;border-radius:999px;font-weight:600;font-size:15px;transition:.15s}
+.btn:hover{background:#fff;color:#3a1130;text-decoration:none}
+.btn svg{width:17px;height:17px;fill:currentColor}
+.tldr{display:inline-flex;gap:10px;align-items:center;margin-top:26px;background:rgba(40,190,180,.16);border:1px solid rgba(40,190,180,.35);color:#cdeeec;padding:9px 18px;border-radius:999px;font-size:15px}
+.tldr b{color:#8ee6e0}
+
+section{padding:54px 0;border-bottom:1px solid var(--line)}
+h2{font-family:Newsreader,serif;font-size:30px;font-weight:700;margin:0 0 18px;letter-spacing:-.01em}
+.kicker{font:700 13px/1 Inter;letter-spacing:.16em;text-transform:uppercase;color:var(--rose);margin-bottom:8px}
+p{margin:0 0 16px}
+.lead{font-size:20px}
+
+figure{margin:0}
+.fig{background:#fff;border:1px solid var(--line);border-radius:16px;padding:22px;box-shadow:0 8px 30px rgba(58,17,48,.07)}
+.fig img{width:100%;display:block;border-radius:8px}
+figcaption{color:var(--muted);font-size:15px;margin-top:14px;text-align:center}
+figcaption b{color:var(--ink)}
+
+.tiles{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-top:6px}
+.tile{background:var(--rose-soft);border:1px solid var(--line);border-radius:14px;padding:22px 16px;text-align:center}
+.tile.t{background:var(--teal-soft)}
+.tile .n{font-family:Newsreader,serif;font-weight:700;font-size:38px;color:var(--rose);line-height:1}
+.tile.t .n{color:var(--teal)}
+.tile .l{color:var(--muted);font-size:15px;margin-top:6px}
+
+.formula{background:var(--teal-soft);border:1px solid var(--line);border-radius:14px;padding:18px;text-align:center;font-family:Newsreader,serif;font-size:26px;color:var(--teal);margin:8px 0 20px}
+
+.steps{display:grid;gap:14px;margin-top:8px}
+.step{display:flex;gap:16px;align-items:flex-start}
+.step .num{flex:0 0 34px;height:34px;border-radius:50%;background:var(--rose);color:#fff;display:grid;place-items:center;font-weight:700;font-size:15px}
+.step.t .num{background:var(--teal)}
+.step h3{margin:2px 0 3px;font-size:18px}
+.step p{margin:0;color:var(--muted)}
+
+.tablecard{overflow:auto;border:1px solid var(--line);border-radius:14px}
+table{border-collapse:collapse;width:100%;font-size:16px;min-width:560px}
+th,td{padding:12px 16px;text-align:right}
+th:first-child,td:first-child{text-align:left}
+thead th{font:700 13px/1 Inter;letter-spacing:.04em;text-transform:uppercase;color:var(--muted);border-bottom:2px solid var(--line)}
+tbody tr+tr td{border-top:1px solid var(--line)}
+tr.ours{background:var(--teal-soft)}
+tr.ours td{color:var(--teal);font-weight:700}
+.cap{color:var(--muted);font-size:15px;margin-top:12px}
+
+pre{background:#1d1820;color:#f0e3ec;padding:20px;border-radius:14px;overflow:auto;font-size:14px;line-height:1.5;font-family:ui-monospace,Menlo,monospace}
+footer{padding:40px 0 60px;text-align:center;color:var(--muted);font-size:15px}
+@media(max-width:680px){.tiles{grid-template-columns:1fr 1fr}}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="wrap">
+    <div class="venue">ICML 2026</div>
+    <h1 class="serif">Tournament Style RL</h1>
+    <div class="sub">Stabilizing Policy Optimization on Non-Verifiable Problems</div>
+    <div class="authors">
+      <a href="mailto:gurusha@ucsb.edu">Gurusha Juneja</a><sup>1†</sup> ·
+      Shubham Milind Phal<sup>2</sup> · Jennifer She<sup>2</sup> · Lisa Wang<sup>2</sup> ·
+      Dorsa Sadigh<sup>2,3</sup> · Anca Dragan<sup>2,4</sup> · William Yang Wang<sup>1</sup>
+    </div>
+    <div class="affil"><sup>1</sup>UC Santa Barbara &nbsp;·&nbsp; <sup>2</sup>Google DeepMind &nbsp;·&nbsp; <sup>3</sup>Stanford &nbsp;·&nbsp; <sup>4</sup>UC Berkeley<br><span style="font-size:13px">† Work done during an internship at Google DeepMind</span></div>
+    <div class="btns">
+      <a class="btn" href="https://openreview.net/pdf?id=dvHfSKI965">
+        <svg viewBox="0 0 24 24"><path d="M6 2h9l5 5v15H6V2zm8 1.5V8h4.5L14 3.5zM8 12h8v1.5H8V12zm0 3h8v1.5H8V15zm0-6h4v1.5H8V9z"/></svg>Paper</a>
+      <a class="btn" href="https://openreview.net/forum?id=dvHfSKI965">
+        <svg viewBox="0 0 24 24"><path d="M12 2a10 10 0 100 20 10 10 0 000-20zm1 15h-2v-6h2v6zm0-8h-2V7h2v2z"/></svg>OpenReview</a>
+      <a class="btn" href="https://github.com/UCSB-AI/tsrl">
+        <svg viewBox="0 0 24 24"><path d="M12 .5a11.5 11.5 0 00-3.64 22.41c.58.1.79-.25.79-.56v-2c-3.2.7-3.88-1.37-3.88-1.37-.53-1.34-1.3-1.7-1.3-1.7-1.06-.72.08-.71.08-.71 1.17.08 1.78 1.2 1.78 1.2 1.04 1.78 2.73 1.27 3.4.97.1-.75.4-1.27.74-1.56-2.56-.29-5.26-1.28-5.26-5.7 0-1.26.45-2.29 1.2-3.1-.12-.29-.52-1.46.11-3.05 0 0 .98-.31 3.2 1.18a11.1 11.1 0 015.82 0c2.22-1.49 3.2-1.18 3.2-1.18.63 1.59.23 2.76.11 3.05.75.81 1.2 1.84 1.2 3.1 0 4.43-2.7 5.41-5.27 5.69.41.36.78 1.07.78 2.16v3.2c0 .31.21.67.8.56A11.5 11.5 0 0012 .5z"/></svg>Code</a>
+      <a class="btn" href="static/poster.pdf">
+        <svg viewBox="0 0 24 24"><path d="M4 3h16a1 1 0 011 1v16a1 1 0 01-1 1H4a1 1 0 01-1-1V4a1 1 0 011-1zm1 2v14h14V5H5zm2 2h10v5H7V7zm0 7h10v2H7v-2z"/></svg>Poster</a>
+      <a class="btn" href="#bibtex">
+        <svg viewBox="0 0 24 24"><path d="M6 2h12v20l-6-4-6 4V2z"/></svg>BibTeX</a>
+    </div>
+    <div class="tldr"><b>+43.8</b> win-rate over the base model &nbsp;·&nbsp; <b>+22.8</b> over the strongest baseline</div>
+  </div>
+</header>
+
+<section>
+  <div class="wrap">
+    <div class="kicker">Abstract</div>
+    <p class="lead">Many real-world tasks are <b>non-verifiable</b> — there is no objective ground truth, and quality must be judged subjectively — making reward design for RL difficult. Existing approaches based on scalar rubric scores or single comparisons are noisy, poorly calibrated, or sparse. We introduce <b>Tournament Style RL (TSRL)</b>, which constructs rewards from rubric-guided pairwise judgments against a fixed set of anchor responses, using <b>win-rate</b> as the reward for policy optimization. Aggregating many comparisons against a stable reference frame yields a signal that is robust to judge noise and lower-variance than scalar scores. Across four non-verifiable tasks and two backbones, TSRL improves average win-rate by <b>+43.8</b> points over the base model and <b>+22.8</b> over the strongest baseline, scales with the number of anchors, and stays robust under weak or partially corrupted judges — with improvements confirmed by blinded human studies.</p>
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+    <div class="kicker">Overview</div>
+    <h2 class="serif">The tournament pipeline</h2>
+    <figure class="fig">
+      <img src="static/figure1.png" alt="TSRL: sample diverse anchors from a stronger LLM, rank them by round-robin tournament, then reward policy completions by their win-rate against the fixed anchor ladder.">
+      <figcaption><b>Figure 1.</b> <b>Pre-processing:</b> sample a diverse anchor set from a stronger LLM and rank it with a round-robin tournament (Elo). <b>Training:</b> the policy samples completions; each is compared against every ranked anchor with a rubric-guided judge, and the win-rate <i>w(c) = (1/k) Σ 𝟙[c ≻ a<sub>i</sub>]</i> is used as the reward in a GRPO update.</figcaption>
+    </figure>
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+    <div class="kicker">Why it works</div>
+    <h2 class="serif">Aggregate, don't trust one judge call</h2>
+    <div class="formula">Var( w(c) ) ≤ 1 / 4k</div>
+    <div class="steps">
+      <div class="step"><div class="num">1</div><div><h3>A fixed anchor ladder</h3><p>Replaces an ill-calibrated absolute scale with a shared, stable comparison frame.</p></div></div>
+      <div class="step"><div class="num">2</div><div><h3>Variance shrinks as 1/k</h3><p>Averaging k Bernoulli comparisons makes GRPO's relative advantages reliable; misorderings decay exponentially in k.</p></div></div>
+      <div class="step t"><div class="num">3</div><div><h3>k = 4 anchors</h3><p>The sweet spot — gains saturate beyond it. Diversity and anchor quality both matter.</p></div></div>
+    </div>
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+    <div class="kicker">Results</div>
+    <h2 class="serif">Wins on every task</h2>
+    <div class="tiles">
+      <div class="tile"><div class="n">+43.8</div><div class="l">vs. base model</div></div>
+      <div class="tile t"><div class="n">+22.8</div><div class="l">vs. strongest baseline</div></div>
+      <div class="tile"><div class="n">94.6%</div><div class="l">of perf. under a weak judge</div></div>
+    </div>
+    <p style="margin-top:28px" class="cap">Win-rate (%) vs. anchors on held-out prompts, LLaMA-3.1-8B (best baseline vs. TSRL):</p>
+    <div class="tablecard">
+      <table>
+        <thead><tr><th>Task</th><th>Best baseline</th><th>TSRL (ours)</th></tr></thead>
+        <tbody>
+          <tr><td>Story generation</td><td>47.5</td><td>74.0</td></tr>
+          <tr><td>Humor generation</td><td>62.0</td><td>94.0</td></tr>
+          <tr><td>Webpage design</td><td>61.2</td><td>76.8</td></tr>
+          <tr class="ours"><td>Mental-health counseling</td><td>50.9</td><td>67.2</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="cap">TSRL holds on a second backbone (Qwen-3-4B), degrades gracefully under judge noise (keeps &gt;80% of its gains at 30% flipped judgments), scales +52 points from k = 1 → 10 anchors, and even self-bootstraps to 81.5 win-rate without an external model. Blinded human studies favor TSRL (≈ 83%).</p>
+  </div>
+</section>
+
+<section id="bibtex">
+  <div class="wrap">
+    <div class="kicker">Citation</div>
+    <h2 class="serif">BibTeX</h2>
+<pre>@inproceedings{juneja2026tsrl,
+  title     = {Tournament Style RL: Stabilizing Policy Optimization on Non-Verifiable Problems},
+  author    = {Juneja, Gurusha and Phal, Shubham Milind and She, Jennifer and Wang, Lisa
+               and Sadigh, Dorsa and Dragan, Anca and Wang, William Yang},
+  booktitle = {International Conference on Machine Learning (ICML)},
+  year      = {2026}
+}</pre>
+  </div>
+</section>
+
+<footer>
+  <div class="wrap">
+    Code: <a href="https://github.com/UCSB-AI/tsrl">github.com/UCSB-AI/tsrl</a><br>
+    UC Santa Barbara · Google DeepMind · Stanford · UC Berkeley · Contact <a href="mailto:gurusha@ucsb.edu">gurusha@ucsb.edu</a>
+  </div>
+</footer>
+
+</body>
+</html>
